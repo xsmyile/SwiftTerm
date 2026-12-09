@@ -6,6 +6,35 @@ do. Read the entries that are newer than the version that you use now.
 
 The newest entry is first.
 
+## 2026-12-09: Typed keys skip the input delegate (iOS)
+
+### What changed
+
+- **`insertText` no longer notifies `inputDelegate` for plain text.** When
+  the keyboard inserts text and nothing is marked, `TerminalView` does not
+  call `selectionWillChange`, `textWillChange`, `textDidChange` and
+  `selectionDidChange`. UIKit already knows about the text that it inserted
+  itself. Each of these calls made UIKit rebuild the keyboard state, which
+  took about 15 ms of the main thread for each key before the bytes were
+  sent. On an iPhone 17 simulator, with 396 keys for each build, the time
+  from the key to the echo on screen went from 37.5 to 26.4 ms (median) and
+  from 49.4 to 32.8 ms (95th percentile).
+- **The other edits still notify.** `TerminalView` still calls the input
+  delegate in these cases:
+  - It commits marked text (Japanese, Chinese and other input methods).
+  - It stores other text than the keyboard asked for: the double-space
+    period, and the first key after the placeholder that keeps a held delete
+    repeating.
+  - It composes Korean syllables itself.
+  - It inserts a dictation result, text from the accessory bar, or Return.
+  - It changes the buffer on its own, for example to seed that placeholder.
+
+### Do you need to change your code?
+
+No. A subclass that overrides `insertText(_:)` and calls `super` behaves as
+before. If your code wraps `inputDelegate` to observe `textDidChange` on each
+key, it no longer gets that call for plain typed text.
+
 ## 2026-12-07: Host resolution of local links (macOS)
 
 Pull request: [#856](https://github.com/migueldeicaza/SwiftTerm/pull/856)

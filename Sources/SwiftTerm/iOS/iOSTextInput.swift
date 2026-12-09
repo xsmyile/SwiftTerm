@@ -502,6 +502,8 @@ extension TerminalView: UITextInput {
         let combinedText = dictationResult.map { $0.text }.joined()
 
         if combinedText.count > 0 {
+            insertingDictationResult = true
+            defer { insertingDictationResult = false }
             insertText(combinedText)
         }
     }

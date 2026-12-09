@@ -456,6 +456,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     private var backspacesSinceOutput = 0
     private var outputGenerationAtLastBackspace = 0
     var pendingAutoPeriodDeleteWasSpace: Bool = false
+    /// True while `insertDictationResult` inserts its text. Dictation keeps the input
+    /// delegate notifications it always had: it is one call per phrase, not per key.
+    var insertingDictationResult = false
     var koreanResyllabificationTransaction = HangulInput.ResyllabificationTransaction()
 
     func resetKoreanResyllabificationTransaction() {
@@ -2961,10 +2964,19 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         return " "
     }
 
-    func commitTextInput(_ text: String, applyModifiers: Bool) {
+    /// Inserts `text` into the text input buffer and sends it to the terminal.
+    ///
+    /// With `notifiesPlainText` false (a key the keyboard typed, through `insertText`) the
+    /// input delegate is told only when the buffer ends up different from what the keyboard
+    /// asked for: marked text was committed, the placeholder was dropped, or the
+    /// auto-period rewrite changed the text. The keyboard already knows about its own
+    /// edits, and each notification costs UIKit a rebuild of the keyboard state, about
+    /// 15 ms on the main thread per key before the bytes leave.
+    func commitTextInput(_ text: String, applyModifiers: Bool, notifiesPlainText: Bool = true) {
         // Read before the drop: deleting the only typed character, a space, leaves the
         // placeholder in the buffer, and the drop's reset clears the flag.
         let hadPendingAutoPeriodDelete = pendingAutoPeriodDeleteWasSpace
+        let droppedPlaceholder = textInputStorageIsPlaceholder
         dropTextInputPlaceholder()
         if !isAutoPeriodReplacement(text) {
             pendingAutoPeriodDeleteWasSpace = false
@@ -2982,8 +2994,6 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             }
         }
 
-        beginTextInputEdit()
-
         let rangeToReplace = _markedTextRange ?? _selectedTextRange
         var textToInsert = text
         if let normalized = normalizedAutoPeriodInsertionText(text, rangeToReplace: rangeToReplace, hadPendingAutoPeriodDelete: hadPendingAutoPeriodDelete) {
@@ -2991,6 +3001,11 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         }
         if textToInsert != text {
             uitiLog("commitTextInput normalized:\(text.debugDescription) -> \(textToInsert.debugDescription)")
+        }
+
+        let notifiesInputDelegate = notifiesPlainText || droppedPlaceholder || _markedTextRange != nil || textToInsert != text
+        if notifiesInputDelegate {
+            beginTextInputEdit()
         }
 
         let rangeStartIndex = rangeToReplace.startPosition.offset
@@ -3002,7 +3017,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         let insertedPosition = TextPosition(offset: insertedOffset)
         _selectedTextRange = TextRange(from: insertedPosition, to: insertedPosition)
 
-        endTextInputEdit()
+        if notifiesInputDelegate {
+            endTextInputEdit()
+        }
 
         if !withTerminal({ $0.keyboardEnhancementFlags }).isEmpty {
             sendKittyTextInput(textToInsert, applyModifiers: applyModifiers)
@@ -3035,7 +3052,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     */
     open func insertText(_ text: String) {
         uitiLog("insertText(\(text.debugDescription)) \(textInputStateDescription())")
-        commitTextInput(text, applyModifiers: true)
+        commitTextInput(text, applyModifiers: true, notifiesPlainText: insertingDictationResult)
     }
     private func kittyEncoder() -> KittyKeyboardEncoder {
         let terminalState = withTerminal { terminal in
