@@ -2968,15 +2968,14 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
     ///
     /// With `notifiesPlainText` false (a key the keyboard typed, through `insertText`) the
     /// input delegate is told only when the buffer ends up different from what the keyboard
-    /// asked for: marked text was committed, the placeholder was dropped, or the
-    /// auto-period rewrite changed the text. The keyboard already knows about its own
+    /// asked for: marked text was committed or the auto-period rewrite changed the text.
+    /// Dropping the placeholder notifies on its own. The keyboard already knows about its own
     /// edits, and each notification costs UIKit a rebuild of the keyboard state, about
     /// 15 ms on the main thread per key before the bytes leave.
     func commitTextInput(_ text: String, applyModifiers: Bool, notifiesPlainText: Bool = true) {
         // Read before the drop: deleting the only typed character, a space, leaves the
         // placeholder in the buffer, and the drop's reset clears the flag.
         let hadPendingAutoPeriodDelete = pendingAutoPeriodDeleteWasSpace
-        let droppedPlaceholder = textInputStorageIsPlaceholder
         dropTextInputPlaceholder()
         if !isAutoPeriodReplacement(text) {
             pendingAutoPeriodDeleteWasSpace = false
@@ -3003,7 +3002,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             uitiLog("commitTextInput normalized:\(text.debugDescription) -> \(textToInsert.debugDescription)")
         }
 
-        let notifiesInputDelegate = notifiesPlainText || droppedPlaceholder || _markedTextRange != nil || textToInsert != text
+        let notifiesInputDelegate = notifiesPlainText || _markedTextRange != nil || textToInsert != text
         if notifiesInputDelegate {
             beginTextInputEdit()
         }

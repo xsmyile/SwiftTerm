@@ -23,11 +23,11 @@ The newest entry is first.
   delegate in these cases:
   - It commits marked text (Japanese, Chinese and other input methods).
   - It stores other text than the keyboard asked for: the double-space
-    period, and the first key after the placeholder that keeps a held delete
-    repeating.
+    period.
   - It composes Korean syllables itself.
   - It inserts a dictation result, text from the accessory bar, or Return.
-  - It changes the buffer on its own, for example to seed that placeholder.
+  - It changes the buffer on its own, for example to seed or drop the
+    placeholder that keeps a held delete repeating.
 
 ### Do you need to change your code?
 

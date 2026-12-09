@@ -55,6 +55,22 @@ struct IOSInputDelegateTests {
         #expect(view.offset(from: view.beginningOfDocument, to: view.selectedTextRange!.start) == 2)
     }
 
+    @Test func aKeyTypedOverASelectionDoesNotNotify() {
+        let (view, _, inputDelegate) = fixture()
+        view.insertText("hello")
+        let start = view.position(from: view.beginningOfDocument, offset: 1)!
+        let end = view.position(from: view.beginningOfDocument, offset: 3)!
+        view.selectedTextRange = view.textRange(from: start, to: end)
+        inputDelegate.calls = []
+
+        view.insertText("X")
+
+        #expect(inputDelegate.calls.isEmpty)
+        #expect(view.textInputStorage == "hXlo")
+        #expect(view.offset(from: view.beginningOfDocument, to: view.selectedTextRange!.start) == 2)
+        #expect(view.selectedTextRange!.isEmpty)
+    }
+
     @Test func committingMarkedTextNotifies() {
         let (view, delegate, inputDelegate) = fixture()
         view.setMarkedText("か", selectedRange: NSRange(location: 1, length: 0))
@@ -150,8 +166,8 @@ struct IOSInputDelegateTests {
 
         view.insertText("x")
 
-        // The reset that drops the placeholder, then the insertion of "x".
-        #expect(inputDelegate.calls == Self.fullEdit + Self.fullEdit)
+        // The reset that drops the placeholder; the insertion of "x" is the keyboard's own.
+        #expect(inputDelegate.calls == Self.fullEdit)
         #expect(view.textInputStorage == "x")
         #expect(delegate.writes.last == Array("x".utf8))
     }
